@@ -45,6 +45,18 @@ public class FreeHoverboardInstance : MonoBehaviour
 
 	public Rigidbody Rigidbody { get; private set; }
 
+	public VRRig OwnerRig
+	{
+		get
+		{
+			if (!VRRigCache.Instance.TryGetVrrig(ownerActorNumber, out var playerRig))
+			{
+				return null;
+			}
+			return playerRig.Rig;
+		}
+	}
+
 	private float AdjustedSphereCastRadius => sphereCastRadius * transform.lossyScale.y;
 
 	private float AdjustedHoverHeight => hoverHeight * transform.lossyScale.y;

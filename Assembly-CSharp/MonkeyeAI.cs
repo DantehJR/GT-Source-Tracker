@@ -902,7 +902,7 @@ public class MonkeyeAI : MonoBehaviour
 			}
 			foreach (MonkeyeAI monkeyeAi in playerCollection.monkeyeAis)
 			{
-				if (monkeyeAi == this || !(Vector3.Distance(transform.position, monkeyeAi.transform.position) < overlapRadius) || !((double)Vector3.Dot(transform.forward, monkeyeAi.transform.forward) > 0.2))
+				if (monkeyeAi == null || monkeyeAi == this || !(Vector3.Distance(transform.position, monkeyeAi.transform.position) < overlapRadius) || !((double)Vector3.Dot(transform.forward, monkeyeAi.transform.forward) > 0.2))
 				{
 					continue;
 				}

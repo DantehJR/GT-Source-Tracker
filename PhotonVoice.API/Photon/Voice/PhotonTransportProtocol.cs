@@ -151,14 +151,17 @@ internal class PhotonTransportProtocol
 		byte voiceId = (byte)array[0];
 		byte evNumber = (byte)array[1];
 		byte[] array2 = (byte[])array[2];
-		FrameFlags flags = (FrameFlags)0;
-		if (array.Length > 3)
+		if (array2 != null && array2.Length <= 500)
 		{
-			flags = (FrameFlags)array[3];
+			FrameFlags flags = (FrameFlags)0;
+			if (array.Length > 3)
+			{
+				flags = (FrameFlags)array[3];
+			}
+			FrameBuffer receivedBytes = new FrameBuffer(array2, flags);
+			voiceClient.onFrame(channelId, playerId, voiceId, evNumber, ref receivedBytes, isLocalPlayer);
+			receivedBytes.Release();
 		}
-		FrameBuffer receivedBytes = new FrameBuffer(array2, flags);
-		voiceClient.onFrame(channelId, playerId, voiceId, evNumber, ref receivedBytes, isLocalPlayer);
-		receivedBytes.Release();
 	}
 
 	private void onVoiceInfo(int channelId, int playerId, object payload)

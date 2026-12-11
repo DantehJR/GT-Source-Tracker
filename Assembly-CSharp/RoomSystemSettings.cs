@@ -70,35 +70,39 @@ internal class RoomSystemSettings : ScriptableObject
 
 	public int GetRoomCount(bool privateRoom, bool sub)
 	{
+		int num;
 		if (privateRoom)
 		{
-			if (!sub)
-			{
-				return privateRoomCountZoneModeMapping.GetRoomCount();
-			}
-			return subsPrivateRoomCountZoneModeMapping.GetRoomCount();
+			num = (sub ? subsPrivateRoomCountZoneModeMapping.GetRoomCount() : privateRoomCountZoneModeMapping.GetRoomCount());
 		}
-		if (!sub)
+		else
 		{
-			return publicRoomCountZoneModeMapping.GetRoomCount();
+			num = (sub ? subsPublicRoomCountZoneModeMapping.GetRoomCount() : publicRoomCountZoneModeMapping.GetRoomCount());
 		}
-		return subsPublicRoomCountZoneModeMapping.GetRoomCount();
+		if (num == 0)
+		{
+			num = 10;
+			Debug.LogError($"'{name}' has a room size of 0, which Photon would treat as unlimited, for privateRoom={privateRoom}, sub={sub}. Using {num} instead.", this);
+		}
+		return num;
 	}
 
 	public int GetRoomCount(GTZone zone, GameModeType mode, bool privateRoom, bool sub)
 	{
+		int num;
 		if (privateRoom)
 		{
-			if (!sub)
-			{
-				return privateRoomCountZoneModeMapping.GetRoomCount(zone, mode);
-			}
-			return subsPrivateRoomCountZoneModeMapping.GetRoomCount(zone, mode);
+			num = (sub ? subsPrivateRoomCountZoneModeMapping.GetRoomCount(zone, mode) : privateRoomCountZoneModeMapping.GetRoomCount(zone, mode));
 		}
-		if (!sub)
+		else
 		{
-			return publicRoomCountZoneModeMapping.GetRoomCount(zone, mode);
+			num = (sub ? subsPublicRoomCountZoneModeMapping.GetRoomCount(zone, mode) : publicRoomCountZoneModeMapping.GetRoomCount(zone, mode));
 		}
-		return subsPublicRoomCountZoneModeMapping.GetRoomCount(zone, mode);
+		if (num == 0)
+		{
+			num = 10;
+			Debug.LogError($"'{name}' has a room size of 0, which Photon would treat as unlimited, for zone={zone}, mode={mode}, privateRoom={privateRoom}, sub={sub}. Using {num} instead.", this);
+		}
+		return num;
 	}
 }

@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using ExitGames.Client.Photon;
+using GorillaExtensions;
 using GorillaNetworking;
 using GorillaTag;
 using GorillaTag.Audio;
@@ -201,6 +202,11 @@ public class NetworkSystemPUN : NetworkSystem
 		{
 			sb.Append((text.Length < maxStrLen) ? text : text.Remove(maxStrLen));
 		}
+	}
+
+	protected override void Start()
+	{
+		SetupVoice();
 	}
 
 	public override async void Initialise()
@@ -578,6 +584,7 @@ public class NetworkSystemPUN : NetworkSystem
 				GTDev.LogError("NetworkSystem: room joined success but we have disconnected");
 				return NetJoinResult.Failed_Other;
 			}
+			UpdateVoice();
 			netState = NetSystemState.InGame;
 			PlayerJoined(LocalPlayer);
 			if (!localRecorder.IsRecording)
@@ -723,14 +730,24 @@ public class NetworkSystemPUN : NetworkSystem
 		{
 			Debug.LogError("Failed to achieve internal disconnected state");
 		}
-		UnityEngine.Object.Destroy(VoiceNetworkObject);
 		UpdatePlayers();
 		SinglePlayerStarted();
 	}
 
-	private void AddVoice()
+	private void UpdateVoice()
 	{
-		SetupVoice();
+		bool flag = SubscriptionManager.IsLocalSubscribed();
+		bool flag2 = NetworkSystem.Instance.SessionIsSubscription || PhotonNetwork.CurrentRoom.Name.EndsWith(":GTFC");
+		if (flag | flag2)
+		{
+			localRecorder.SamplingRate = VoiceSettings.SubsSamplingRate;
+			localRecorder.Bitrate = VoiceSettings.SubsBitrate;
+		}
+		else
+		{
+			localRecorder.SamplingRate = VoiceSettings.SamplingRate;
+			localRecorder.Bitrate = VoiceSettings.Bitrate;
+		}
 	}
 
 	private void SetupVoice()
@@ -786,18 +803,8 @@ public class NetworkSystemPUN : NetworkSystem
 			localRecorder.VoiceDetectionThreshold = VoiceSettings.Threshold;
 			localRecorder.VoiceDetectionDelayMs = VoiceSettings.Delay;
 			localRecorder.DebugEchoMode = VoiceSettings.DebugEcho;
-			bool flag = SubscriptionManager.IsLocalSubscribed();
-			bool flag2 = NetworkSystem.Instance.SessionIsSubscription || PhotonNetwork.CurrentRoom.Name.EndsWith(":GTFC");
-			if (flag | flag2)
-			{
-				localRecorder.SamplingRate = VoiceSettings.SubsSamplingRate;
-				localRecorder.Bitrate = VoiceSettings.SubsBitrate;
-			}
-			else
-			{
-				localRecorder.SamplingRate = VoiceSettings.SamplingRate;
-				localRecorder.Bitrate = VoiceSettings.Bitrate;
-			}
+			localRecorder.SamplingRate = VoiceSettings.SamplingRate;
+			localRecorder.Bitrate = VoiceSettings.Bitrate;
 			VoiceNetworkObject.AddComponent<VoiceToLoudness>();
 			punVoice.PrimaryRecorder = localRecorder;
 		}
@@ -810,6 +817,19 @@ public class NetworkSystemPUN : NetworkSystem
 	public override void AddRemoteVoiceAddedCallback(Action<RemoteVoiceLink> callback)
 	{
 		remoteVoiceAddedCallbacks.Add(callback);
+		if (VoiceNetworkObject.IsNotNull())
+		{
+			punVoice.RemoteVoiceAdded += callback;
+		}
+	}
+
+	public override void SetRemoteLinkValidator(VoiceConnection.ValidateRemoteLinkDelegate validator)
+	{
+		base.SetRemoteLinkValidator(validator);
+		if (VoiceNetworkObject.IsNotNull())
+		{
+			punVoice.RemoteLinkValidator = validator;
+		}
 	}
 
 	public override GameObject NetInstantiate(GameObject prefab, Vector3 position, Quaternion rotation, bool isRoomObject = false)
@@ -1275,7 +1295,6 @@ public class NetworkSystemPUN : NetworkSystem
 		{
 			internalState = InternalState.Searching_Created;
 		}
-		AddVoice();
 		UpdatePlayers();
 		JoinedNetworkRoom();
 	}

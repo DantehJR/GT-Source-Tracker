@@ -949,10 +949,6 @@ internal class RoomSystem : MonoBehaviour
 		byte b = (byte)__roomSettings.GetRoomCount(zone, mode, privateRoom, sub);
 		if (IsLocalPlayerInVirtualStump())
 		{
-			if (b == 0)
-			{
-				b = 10;
-			}
 			b = Math.Min(b, GetVStumpMapTierCap());
 		}
 		return b;

@@ -11,7 +11,7 @@ public class LoadBalancingTransport2 : LoadBalancingTransport
 	public LoadBalancingTransport2(ILogger logger = null, ConnectionProtocol connectionProtocol = ConnectionProtocol.Udp)
 		: base(logger, connectionProtocol)
 	{
-		LoadBalancingPeer.UseByteArraySlicePoolForEvents = true;
+		LoadBalancingPeer.UseByteArraySlicePoolForEvents = false;
 		LoadBalancingPeer.ReuseEventInstance = true;
 	}
 
@@ -80,7 +80,11 @@ public class LoadBalancingTransport2 : LoadBalancingTransport
 		else
 		{
 			array = content0 as byte[];
-			num2 = array.Length;
+			num2 = array?.Length ?? 0;
+		}
+		if (num2 > 500)
+		{
+			return;
 		}
 		if (array == null || num2 < 3)
 		{
@@ -93,7 +97,7 @@ public class LoadBalancingTransport2 : LoadBalancingTransport
 		FrameFlags flags = (FrameFlags)0;
 		if (b > 3)
 		{
-			flags = (FrameFlags)array[3];
+			flags = (FrameFlags)array[num + 3];
 		}
 		FrameBuffer receivedBytes = ((byteArraySlice == null) ? new FrameBuffer(array, b, num2 - b, flags, null) : new FrameBuffer(byteArraySlice.Buffer, byteArraySlice.Offset + b, num2 - b, flags, byteArraySlice));
 		voiceClient.onFrame(channelId, playerId, voiceId, evNumber, ref receivedBytes, playerId == localPlayerId);
