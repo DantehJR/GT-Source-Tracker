@@ -42,6 +42,12 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 
 	private const int TEMPO_UP_SKIP_GROUP = 6;
 
+	private const int MAX_BUFFER_VALUES = 1048576;
+
+	private static bool loggedRefusedStart;
+
+	private static bool loggedWrongFrameSize;
+
 	private int frameSamples;
 
 	private int frameSize;
@@ -145,6 +151,16 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 
 	public void Start(int frequency, int channels, int frameSamples)
 	{
+		if (!IsBufferSizeAllowed(frequency, channels, frameSamples))
+		{
+			started = false;
+			if (!loggedRefusedStart)
+			{
+				loggedRefusedStart = true;
+				logger.LogWarning("{0} refused to start, invalid or oversized stream: f={1} ch={2} frame samples={3}", logPrefix, frequency, channels, frameSamples);
+			}
+			return;
+		}
 		this.frequency = frequency;
 		this.channels = channels;
 		targetDelaySamples = playDelayConfig.Low * frequency / 1000 + frameSamples;
@@ -178,6 +194,18 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 		OutStart();
 		started = true;
 		logger.LogInfo("{0} Start: {1} bs={2} ch={3} f={4} tds={5} utds={6} mds={7} speed={8} tempo={9}", logPrefix, (sizeofT == 2) ? "short" : "float", bufferSamples, channels, frequency, targetDelaySamples, upperTargetDelaySamples, maxDelaySamples, playDelayConfig.SpeedUpPerc, tempoChangeHQ ? "HQ" : "LQ");
+	}
+
+	private bool IsBufferSizeAllowed(int frequency, int channels, int frameSamples)
+	{
+		if (frequency <= 0 || channels <= 0 || frameSamples <= 0)
+		{
+			return false;
+		}
+		long num = (long)playDelayConfig.Low * (long)frequency / 1000 + frameSamples;
+		long val = Math.Max((long)playDelayConfig.High * (long)frequency / 1000 + frameSamples, num + 2L * (long)frameSamples);
+		long num2 = Math.Max((long)playDelayConfig.Max * (long)frequency / 1000, val);
+		return 3 * num2 <= 1048576 / channels;
 	}
 
 	private bool processFrame(T[] frame, int playSamplePos)
@@ -347,7 +375,11 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 		}
 		if (frame.Length != frameSize)
 		{
-			logger.LogError("{0} audio frames are not of size: {1} != {2}", logPrefix, frame.Length, frameSize);
+			if (!loggedWrongFrameSize)
+			{
+				loggedWrongFrameSize = true;
+				logger.LogWarning("{0} audio frames are not of size: {1} != {2}", logPrefix, frame.Length, frameSize);
+			}
 			return;
 		}
 		if (processInService)
@@ -368,6 +400,10 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 
 	public void Flush()
 	{
+		if (!started)
+		{
+			return;
+		}
 		if (processInService)
 		{
 			lock (frameQueue)
