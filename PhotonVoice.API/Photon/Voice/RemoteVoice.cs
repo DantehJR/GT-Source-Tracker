@@ -32,6 +32,10 @@ internal class RemoteVoice : IDisposable
 
 	private FrameBuffer nullFrame;
 
+	private const int MaxQueuedFrames = 400;
+
+	private const int MaxNullFramesPerGap = 16;
+
 	internal VoiceInfo Info { get; private set; }
 
 	internal int DelayFrames { get; set; }
@@ -114,8 +118,11 @@ internal class RemoteVoice : IDisposable
 			receiveSpacingProfile.Update(lost: false, (frame.Flags & FrameFlags.EndOfStream) != 0);
 			lock (frameQueue)
 			{
-				frameQueue.Enqueue(frame);
-				frame.Retain();
+				if (frameQueue.Count < 400)
+				{
+					frameQueue.Enqueue(frame);
+					frame.Retain();
+				}
 				if ((frame.Flags & FrameFlags.EndOfStream) != 0)
 				{
 					flushingFramePosInQueue = frameQueue.Count - 1;
@@ -133,12 +140,18 @@ internal class RemoteVoice : IDisposable
 			{
 				return;
 			}
+			count = Math.Min(count, 16);
 			for (int i = 0; i < count; i++)
 			{
 				receiveSpacingProfile.Update(lost: true, flush: false);
 				lock (frameQueue)
 				{
+					if (frameQueue.Count >= 400)
+					{
+						break;
+					}
 					frameQueue.Enqueue(nullFrame);
+					continue;
 				}
 			}
 			frameQueueReady.Set();

@@ -106,6 +106,10 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 
 	private bool catchingUp;
 
+	private const int MAX_QUEUED_FRAMES = 100;
+
+	private const int MAX_QUEUED_FRAMES_AND_FLUSHES = 200;
+
 	public abstract int OutPos { get; }
 
 	public int Lag => (int)(((float)clipWriteSamplePos - (started ? ((float)playLoopCount * (float)bufferSamples + (float)OutPos) : 0f)) * 1000f / (float)frequency);
@@ -342,17 +346,22 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 		{
 			num2 = num3;
 		}
-		int num4 = (num - num2 - 1) / frameSamples + 1;
-		for (int i = num - num4 * frameSamples; i < num; i += frameSamples)
+		if (num < num2)
 		{
-			int num5 = i % bufferSamples;
+			playSamplePosPrev = num;
+			return;
+		}
+		int num4 = (num - num2) / frameSamples;
+		for (int i = 0; i < num4; i++)
+		{
+			int num5 = (num2 + i * frameSamples) % bufferSamples;
 			if (num5 < 0)
 			{
 				num5 += bufferSamples;
 			}
 			OutWrite(zeroFrame, num5);
 		}
-		playSamplePosPrev = num;
+		playSamplePosPrev = num2 + num4 * frameSamples;
 	}
 
 	private int writeResampled(T[] f, int resampledLenSamples)
@@ -384,6 +393,13 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 		}
 		if (processInService)
 		{
+			lock (frameQueue)
+			{
+				if (frameQueue.Count >= 100)
+				{
+					return;
+				}
+			}
 			T[] array = framePool.AcquireOrCreate();
 			Buffer.BlockCopy(frame, 0, array, 0, frame.Length * sizeofT);
 			lock (frameQueue)
@@ -408,7 +424,10 @@ public abstract class AudioOutDelayControl<T> : AudioOutDelayControl, IAudioOut<
 		{
 			lock (frameQueue)
 			{
-				frameQueue.Enqueue(null);
+				if (frameQueue.Count < 200)
+				{
+					frameQueue.Enqueue(null);
+				}
 				return;
 			}
 		}

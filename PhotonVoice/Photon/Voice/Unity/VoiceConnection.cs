@@ -96,6 +96,8 @@ public class VoiceConnection : ConnectionHandler, ILoggable
 
 	public bool SendAsap;
 
+	private readonly byte[] voiceIdToRemove = new byte[1];
+
 	public VoiceLogger Logger
 	{
 		get
@@ -594,6 +596,15 @@ public class VoiceConnection : ConnectionHandler, ILoggable
 			}
 			return;
 		}
+		for (int num = cachedRemoteVoices.Count - 1; num >= 0; num--)
+		{
+			RemoteVoiceLink remoteVoiceLink = cachedRemoteVoices[num];
+			if (remoteVoiceLink.PlayerId == playerId)
+			{
+				voiceIdToRemove[0] = (byte)remoteVoiceLink.VoiceId;
+				VoiceClient.onVoiceRemove(remoteVoiceLink.ChannelId, playerId, voiceIdToRemove);
+			}
+		}
 		remoteVoice.Init(ref options);
 		if (Logger.IsInfoEnabled)
 		{
@@ -601,10 +612,10 @@ public class VoiceConnection : ConnectionHandler, ILoggable
 		}
 		for (int i = 0; i < cachedRemoteVoices.Count; i++)
 		{
-			RemoteVoiceLink remoteVoiceLink = cachedRemoteVoices[i];
-			if (remoteVoiceLink.Equals(remoteVoice) && Logger.IsWarningEnabled)
+			RemoteVoiceLink remoteVoiceLink2 = cachedRemoteVoices[i];
+			if (remoteVoiceLink2.Equals(remoteVoice) && Logger.IsWarningEnabled)
 			{
-				Logger.LogWarning("Possible duplicate remoteVoiceInfo cached:{0} vs. received:{1}", remoteVoiceLink, remoteVoice);
+				Logger.LogWarning("Possible duplicate remoteVoiceInfo cached:{0} vs. received:{1}", remoteVoiceLink2, remoteVoice);
 			}
 		}
 		cachedRemoteVoices.Add(remoteVoice);
